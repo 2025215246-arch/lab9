@@ -3,38 +3,104 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lab 9 - IoT Data Visualization</title>
 
-  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@3.4.7/aframe/build/aframe-ar.js"></script>
+  <!-- A-Frame and AR.js Libraries -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js@3.4.7/aframe/build/aframe-ar.js"></script>
+
+  <!-- MQTT Library -->
   <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js"></script>
 
   <link rel="stylesheet" href="style.css">
+
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+    }
+
+    #panel {
+      position: fixed;
+      z-index: 1000;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.8);
+      color: white;
+      border-radius: 10px;
+      text-align: center;
+      max-width: none;
+    }
+
+    #status {
+      font-size: 14px;
+      margin-top: 10px;
+    }
+
+    #reading {
+      font-size: 18px;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    input, button {
+      margin: 5px;
+      padding: 8px;
+      border-radius: 5px;
+      border: none;
+    }
+  </style>
 </head>
 
 <body>
 
+  <!-- IoT Control Panel -->
   <div id="panel">
+
+    <strong>IoT Data Visualization</strong>
+
+    <p>Point your camera at the Hiro marker.</p>
+
     <input id="group" placeholder="Unique group code">
+
     <button id="connect">Connect</button>
+
     <button id="simulate">Local demo</button>
 
     <div id="status">Not connected</div>
+
     <div id="reading">Waiting for data</div>
+
   </div>
 
-  <a-scene embedded vr-mode-ui="enabled: false"
-    arjs="sourceType: webcam; debugUIEnabled: false;">
+  <!-- AR Scene -->
+  <a-scene
+    embedded
+    vr-mode-ui="enabled: false"
+    renderer="colorManagement: true; antialias: true"
+    arjs="sourceType: webcam;
+          debugUIEnabled: false;
+          detectionMode: mono_and_matrix;
+          matrixCodeType: 3x3;">
 
+    <!-- Hiro Marker -->
     <a-marker preset="hiro">
 
-      <a-box id="device"
+      <!-- Simulated Electrical Device -->
+      <a-box
+        id="device"
         position="0 0.3 0"
         scale="0.6 0.6 0.6"
         color="#888888">
       </a-box>
 
-      <a-text id="label"
+      <!-- Sensor Reading Label -->
+      <a-text
+        id="label"
         value="Waiting"
         align="center"
         color="white"
@@ -49,6 +115,42 @@
 
   </a-scene>
 
+  <!-- Request Minimum Camera Zoom -->
+  <script>
+    window.addEventListener('camera-init', () => {
+      setTimeout(() => {
+
+        const video = document.querySelector('video');
+
+        if (video && video.srcObject) {
+
+          const track = video.srcObject.getVideoTracks()[0];
+
+          if (track && track.getCapabilities) {
+
+            const capabilities = track.getCapabilities();
+
+            if (capabilities.zoom) {
+
+              track.applyConstraints({
+                advanced: [{
+                  zoom: capabilities.zoom.min
+                }]
+              }).catch(err =>
+                console.warn(
+                  'Ultra-wide zoom constraint unavailable:', err
+                )
+              );
+
+            }
+          }
+        }
+
+      }, 1000);
+    });
+  </script>
+
+  <!-- MQTT and Sensor Logic -->
   <script src="app.js"></script>
 
 </body>
