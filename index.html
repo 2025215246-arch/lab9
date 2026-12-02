@@ -1,0 +1,55 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@3.4.7/aframe/build/aframe-ar.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js"></script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <div id="panel">
+    <input id="group" placeholder="Unique group code">
+    <button id="connect">Connect</button>
+    <button id="simulate">Local demo</button>
+
+    <div id="status">Not connected</div>
+    <div id="reading">Waiting for data</div>
+  </div>
+
+  <a-scene embedded vr-mode-ui="enabled: false"
+    arjs="sourceType: webcam; debugUIEnabled: false;">
+
+    <a-marker preset="hiro">
+
+      <a-box id="device"
+        position="0 0.3 0"
+        scale="0.6 0.6 0.6"
+        color="#888888">
+      </a-box>
+
+      <a-text id="label"
+        value="Waiting"
+        align="center"
+        color="white"
+        width="3"
+        position="0 0.65 0.4"
+        rotation="-90 0 0">
+      </a-text>
+
+    </a-marker>
+
+    <a-entity camera></a-entity>
+
+  </a-scene>
+
+  <script src="app.js"></script>
+
+</body>
+</html>

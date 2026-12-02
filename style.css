@@ -1,0 +1,122 @@
+
+const $ = id => document.getElementById(id);
+
+let client, timer;
+
+function sample() {
+    return {
+        temperature: Math.round(25 + Math.random()*20),
+        voltage: +(4.8 + Math.random()*0.4).toFixed(2)
+    };
+}
+
+function display(data) {
+
+    const t = data.temperature;
+    const v = data.voltage;
+
+    if (!Number.isFinite(t) || !Number.isFinite(v)) return;
+
+    const warning = t >= 35;
+
+    const text = `${t} C | ${v} V | ${warning ? 'HIGH' : 'NORMAL'}`;
+
+    $('reading').textContent = text;
+    $('label').setAttribute('value', text);
+
+    $('device').setAttribute(
+        'color', warning ? '#ff3333' : '#22aa55'
+    );
+}
+
+function stop() {
+    clearInterval(timer);
+
+    if (client) {
+        client.end(true);
+        client = null;
+    }
+}
+
+$('connect').onclick = () => {
+
+    const group = $('group').value.trim();
+
+    if (!/^[a-zA-Z0-9_-]{6,40}$/.test(group)) {
+        $('status').textContent =
+            'Enter a unique 6-40 character code';
+        return;
+    }
+
+    stop();
+
+    const topic = `tec611/lab9/${group}/sensor`;
+
+    $('status').textContent = 'Connecting...';
+
+    client = mqtt.connect(
+        'wss://broker.emqx.io:8084/mqtt',
+        {
+            connectTimeout: 10000,
+            reconnectPeriod: 0
+        }
+    );
+
+    const c = client;
+
+    c.on('connect', () => {
+
+        c.subscribe(topic, {qos: 0}, err => {
+
+            if (client !== c) return;
+
+            if (err) {
+                $('status').textContent = 'Subscribe failed';
+                return;
+            }
+
+            $('status').textContent = 'MQTT connected: ' + topic;
+
+            const send = () =>
+                c.publish(topic, JSON.stringify(sample()));
+
+            send();
+
+            timer = setInterval(send, 2000);
+        });
+    });
+
+    c.on('message', (name, payload) => {
+
+        if (client !== c || name !== topic) return;
+
+        try {
+            display(JSON.parse(payload.toString()));
+        } catch (e) {}
+    });
+
+    c.on('error', () => {
+
+        if (client === c)
+            $('status').textContent = 'MQTT error';
+    });
+
+    c.on('close', () => {
+
+        if (client === c) {
+            clearInterval(timer);
+            $('status').textContent = 'Disconnected';
+        }
+    });
+};
+
+$('simulate').onclick = () => {
+
+    stop();
+
+    $('status').textContent = 'LOCAL DEMO (no MQTT)';
+
+    display(sample());
+
+    timer = setInterval(() => display(sample()), 2000);
+};
