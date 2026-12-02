@@ -1,122 +1,47 @@
-
-const $ = id => document.getElementById(id);
-
-let client, timer;
-
-function sample() {
-    return {
-        temperature: Math.round(25 + Math.random()*20),
-        voltage: +(4.8 + Math.random()*0.4).toFixed(2)
-    };
+body {
+    margin: 0;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
 }
 
-function display(data) {
-
-    const t = data.temperature;
-    const v = data.voltage;
-
-    if (!Number.isFinite(t) || !Number.isFinite(v)) return;
-
-    const warning = t >= 35;
-
-    const text = `${t} C | ${v} V | ${warning ? 'HIGH' : 'NORMAL'}`;
-
-    $('reading').textContent = text;
-    $('label').setAttribute('value', text);
-
-    $('device').setAttribute(
-        'color', warning ? '#ff3333' : '#22aa55'
-    );
+#panel {
+    position: fixed !important;
+    z-index: 999999 !important;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    padding: 12px;
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    border-radius: 10px;
+    text-align: center;
+    max-width: none;
+    pointer-events: auto;
 }
 
-function stop() {
-    clearInterval(timer);
-
-    if (client) {
-        client.end(true);
-        client = null;
-    }
+a-scene {
+    z-index: 1 !important;
 }
 
-$('connect').onclick = () => {
+#arjs-video {
+    z-index: -1 !important;
+}
 
-    const group = $('group').value.trim();
+#status {
+    font-size: 14px;
+    margin-top: 10px;
+}
 
-    if (!/^[a-zA-Z0-9_-]{6,40}$/.test(group)) {
-        $('status').textContent =
-            'Enter a unique 6-40 character code';
-        return;
-    }
+#reading {
+    font-size: 18px;
+    font-weight: bold;
+    margin-top: 10px;
+}
 
-    stop();
-
-    const topic = `tec611/lab9/${group}/sensor`;
-
-    $('status').textContent = 'Connecting...';
-
-    client = mqtt.connect(
-        'wss://broker.emqx.io:8084/mqtt',
-        {
-            connectTimeout: 10000,
-            reconnectPeriod: 0
-        }
-    );
-
-    const c = client;
-
-    c.on('connect', () => {
-
-        c.subscribe(topic, {qos: 0}, err => {
-
-            if (client !== c) return;
-
-            if (err) {
-                $('status').textContent = 'Subscribe failed';
-                return;
-            }
-
-            $('status').textContent = 'MQTT connected: ' + topic;
-
-            const send = () =>
-                c.publish(topic, JSON.stringify(sample()));
-
-            send();
-
-            timer = setInterval(send, 2000);
-        });
-    });
-
-    c.on('message', (name, payload) => {
-
-        if (client !== c || name !== topic) return;
-
-        try {
-            display(JSON.parse(payload.toString()));
-        } catch (e) {}
-    });
-
-    c.on('error', () => {
-
-        if (client === c)
-            $('status').textContent = 'MQTT error';
-    });
-
-    c.on('close', () => {
-
-        if (client === c) {
-            clearInterval(timer);
-            $('status').textContent = 'Disconnected';
-        }
-    });
-};
-
-$('simulate').onclick = () => {
-
-    stop();
-
-    $('status').textContent = 'LOCAL DEMO (no MQTT)';
-
-    display(sample());
-
-    timer = setInterval(() => display(sample()), 2000);
-};
+input, button {
+    margin: 5px;
+    padding: 8px;
+    border-radius: 5px;
+    border: none;
+    pointer-events: auto;
+}
