@@ -1,60 +1,134 @@
-import bpy
-import os
 
-# --- 1. CONFIGURATION ---
-IMAGE_PATH = ""C:\Users\STUDENT\Downloads\41wU23xCiAL._UXNaN_FMjpg_QL85_.jpg""  # Path to your 2D grayscale/heightmap image
-DISPLACEMENT_STRENGTH = 1.5               # Height multiplier
-SUBDIVISION_LEVELS = 6                    # Detail level (higher = more detailed)
-OUTPUT_GLTF_PATH = "C:/path/to/your/model.gltf"  # Output file for WebAR
+const $ = id => document.getElementById(id);
 
-# --- 2. CLEANUP SCENE ---
-bpy.ops.object.select_all(action='SELECT')
-bpy.ops.object.delete(confirm=False)
+let client = null;
+let timer = null;
 
-# --- 3. CREATE BASE PLANE ---
-bpy.ops.mesh.primitive_plane_add(size=4, location=(0, 0, 0))
-plane = bpy.context.active_object
-plane.name = "3D_Image_Mesh"
+function sample() {
+    return {
+        temperature: Math.round(25 + Math.random() * 20),
+        voltage: +(4.8 + Math.random() * 0.4).toFixed(2)
+    };
+}
 
-# --- 4. SUBDIVIDE PLANE ---
-# Add Subdivision Surface modifier to create fine grid detail
-subsurf_mod = plane.modifiers.new(name="Subsurf", type='SUBSURF')
-subsurf_mod.subdivision_type = 'SIMPLE'
-subsurf_mod.levels = SUBDIVISION_LEVELS
-subsurf_mod.render_levels = SUBDIVISION_LEVELS
+function display(data) {
+    const t = data.temperature;
+    const v = data.voltage;
 
-# --- 5. CREATE IMAGE TEXTURE FOR DISPLACEMENT ---
-if os.path.exists(IMAGE_PATH):
-    img = bpy.data.images.load(IMAGE_PATH)
-    
-    # Create texture resource
-    disp_tex = bpy.data.textures.new("DisplaceTexture", type='IMAGE')
-    disp_tex.image = img
-    
-    # --- 6. APPLY DISPLACE MODIFIER ---
-    displace_mod = plane.modifiers.new(name="Displace", type='DISPLACE')
-    displace_mod.texture = disp_tex
-    displace_mod.strength = DISPLACEMENT_STRENGTH
-    displace_mod.mid_level = 0.0
-    
-    # Apply Base Material with the Image
-    mat = bpy.data.materials.new(name="ImageMaterial")
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get("Principled BSDF")
-    tex_node = mat.node_tree.nodes.new("ShaderNodeTexImage")
-    tex_node.image = img
-    mat.node_tree.links.new(bsdf.inputs['Base Color'], tex_node.outputs['Color'])
-    plane.data.materials.append(mat)
-    
-    # --- 7. APPLY MODIFIERS & EXPORT GLTF/GLB ---
-    bpy.ops.object.modifier_apply(modifier="Subsurf")
-    bpy.ops.object.modifier_apply(modifier="Displace")
-    
-    # Export as glTF/GLB (Standard 3D format for WebAR)
-    bpy.ops.export_scene.gltf(
-        filepath=OUTPUT_GLTF_PATH,
-        export_format='GLTF_EMBEDDED'
-    )
-    print(f"Success: Exported 3D model to {OUTPUT_GLTF_PATH}")
-else:
-    print(f"Error: Image not found at {IMAGE_PATH}")
+    if (!Number.isFinite(t) || !Number.isFinite(v)) return;
+
+    const warning = t >= 35;
+
+    const text = `${t} C | ${v} V | ${warning ? 'HIGH' : 'NORMAL'}`;
+
+    $('reading').textContent = text;
+    $('label').setAttribute('value', text);
+
+    $('device').setAttribute(
+        'color', warning ? '#ff3333' : '#22aa55'
+    );
+}
+
+function stop() {
+    clearInterval(timer);
+
+    if (client) {
+        const oldClient = client;
+        client = null;
+        oldClient.end(true);
+    }
+}
+
+// MQTT connection
+$('connect').onclick = function () {
+
+    const group = $('group').value.trim();
+
+    if (!/^[a-zA-Z0-9_-]{6,40}$/.test(group)) {
+        $('status').textContent = 'Enter a valid group code';
+        return;
+    }
+
+    stop();
+
+    if (typeof mqtt === 'undefined') {
+        $('status').textContent = 'MQTT library failed to load';
+        return;
+    }
+
+    $('status').textContent = 'Connecting to MQTT...';
+
+    const topic = `tec611/lab9/${group}/sensor`;
+
+    client = mqtt.connect(
+        'wss://broker.emqx.io:8084/mqtt',
+        {
+            connectTimeout: 10000,
+            reconnectPeriod: 0
+        }
+    );
+
+    const c = client;
+
+    c.on('connect', function () {
+
+        c.subscribe(topic, { qos: 0 }, function (err) {
+
+            if (client !== c) return;
+
+            if (err) {
+                $('status').textContent = 'Subscription failed';
+                return;
+            }
+
+            $('status').textContent = 'MQTT connected';
+
+            function send() {
+                c.publish(topic, JSON.stringify(sample()));
+            }
+
+            send();
+            timer = setInterval(send, 2000);
+        });
+    });
+
+    c.on('message', function (name, message) {
+        if (client !== c || name !== topic) return;
+
+        try {
+            display(JSON.parse(message.toString()));
+        } catch (err) {
+            console.error(err);
+        }
+    });
+
+    c.on('error', function (err) {
+        if (client !== c) return;
+
+        $('status').textContent = 'MQTT Error: ' + err.message;
+        console.error(err);
+    });
+
+    c.on('close', function () {
+        if (client !== c) return;
+
+        clearInterval(timer);
+        $('status').textContent = 'MQTT disconnected';
+    });
+};
+
+// Local demonstration
+$('simulate').onclick = function () {
+
+    stop();
+
+    $('status').textContent = 'LOCAL DEMO (no MQTT)';
+
+    display(sample());
+
+    timer = setInterval(function () {
+        display(sample());
+    }, 2000);
+};
+
+$('status').textContent = 'System ready';
